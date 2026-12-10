@@ -1,0 +1,110 @@
+Code:
+import numpy as np
+
+np.random.seed(42)
+
+# Starting point and destination
+start = np.array([0, 0])
+goal = np.array([10, 10])
+
+# Circular obstacle
+obstacle = np.array([5, 5])
+radius = 2
+
+num_wolves = 30
+iterations = 150
+
+# Fitness function
+def fitness(wolf):
+    path = [start, wolf, goal]
+    distance = 0
+    penalty = 0
+
+    for i in range(len(path) - 1):
+        p, q = path[i], path[i+1]
+        direction = q - p
+
+        distance += np.linalg.norm(direction)
+
+        # Check for obstacle collision
+        t = np.dot(obstacle - p, direction) / (
+            np.dot(direction, direction) + 1e-10
+        )
+
+        t = np.clip(t, 0, 1)
+        closest = p + t * direction
+
+        if np.linalg.norm(closest - obstacle) <= radius:
+            penalty += 1000
+
+    return distance + penalty
+
+# Initialize random wolf positions
+wolves = np.random.uniform(0, 10, (num_wolves, 2))
+
+best = min(wolves, key=fitness).copy()
+
+# Grey Wolf Optimization
+for iteration in range(iterations):
+
+    # Identify alpha, beta and delta wolves
+    wolves = np.array(sorted(wolves, key=fitness))
+
+    alpha = wolves[0].copy()
+    beta = wolves[1].copy()
+    delta = wolves[2].copy()
+
+    if fitness(alpha) < fitness(best):
+        best = alpha.copy()
+
+    a = 2 - 2 * iteration / iterations
+
+    # Update wolf positions
+    for i in range(num_wolves):
+
+        new_positions = []
+
+        for leader in [alpha, beta, delta]:
+
+            r1 = np.random.rand(2)
+            r2 = np.random.rand(2)
+
+            A = 2 * a * r1 - a
+            C = 2 * r2
+
+            D = np.abs(C * leader - wolves[i])
+            X = leader - A * D
+
+            new_positions.append(X)
+
+        wolves[i] = np.clip(
+            np.mean(new_positions, axis=0), 0, 10
+        )
+
+# Select the best solution
+candidate = min(wolves, key=fitness)
+
+if fitness(candidate) < fitness(best):
+    best = candidate.copy()
+
+# Display results
+print("Starting Point:", start)
+print("Destination:", goal)
+print("Obstacle Position:", obstacle)
+print("Best Intermediate Point:", np.round(best, 2))
+print("Best Path Length:", round(fitness(best), 2))
+
+if fitness(best) < 1000:
+    print("Obstacle avoided successfully")
+else:
+    print("No collision-free path found")
+	
+
+OUTPUT
+
+Starting Point: [0 0]
+Destination: [10 10]
+Obstacle Position: [5 5]
+Best Intermediate Point: [6.47 3.51]
+Best Path Length: 14.75
+Obstacle avoided successfully
