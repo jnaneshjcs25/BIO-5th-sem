@@ -1,0 +1,113 @@
+Code:
+
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.metrics import accuracy_score
+
+np.random.seed(42)
+
+# Generate student dataset
+features = [
+    "Attendance", "Study Hours", "Assignment Score",
+    "Class Test Marks", "Sleep Hours", "Travel Time",
+    "Mobile Usage", "Roll Number"
+]
+
+X = np.random.randint(0, 100, (200, 8))
+
+# Student performance: 1 = Pass, 0 = Fail
+y = (X[:, :4].sum(axis=1) >= 200).astype(int)
+
+# Split into training, validation and testing sets
+X_train, X_temp, y_train, y_temp = train_test_split(
+    X, y, test_size=0.4, random_state=42
+)
+
+X_val, X_test, y_val, y_test = train_test_split(
+    X_temp, y_temp, test_size=0.5, random_state=42
+)
+
+n = 10
+iterations = 30
+pa = 0.25
+d = len(features)
+
+# Fitness function
+def fitness(nest):
+    selected = nest > 0.5
+
+    if not np.any(selected):
+        return 0
+
+    model = DecisionTreeClassifier(random_state=42)
+    model.fit(X_train[:, selected], y_train)
+
+    prediction = model.predict(X_val[:, selected])
+    accuracy = accuracy_score(y_val, prediction)
+
+    return accuracy - 0.01 * np.sum(selected) / d
+
+# Initialize random nests
+nests = np.random.rand(n, d)
+
+# Cuckoo Search Algorithm
+for _ in range(iterations):
+
+    for i in range(n):
+
+        # Generate new solution using Levy flight
+        u = np.random.normal(0, 0.6966, d)
+        v = np.random.normal(0, 1, d)
+        levy = u / (np.abs(v) + 1e-10) ** (1 / 1.5)
+
+        new_nest = np.clip(nests[i] + 0.1 * levy, 0, 1)
+
+        # Replace inferior solution
+        j = np.random.randint(n)
+
+        if fitness(new_nest) > fitness(nests[j]):
+            nests[j] = new_nest
+
+    # Abandon poor nests
+    scores = [fitness(nest) for nest in nests]
+    worst = np.argsort(scores)[:int(pa * n)]
+
+    for i in worst:
+        nests[i] = np.random.rand(d)
+
+# Select best nest
+best = max(nests, key=fitness)
+selected = best > 0.5
+
+# Train final prediction model
+model = DecisionTreeClassifier(random_state=42)
+model.fit(X_train[:, selected], y_train)
+
+prediction = model.predict(X_test[:, selected])
+
+# Display results
+print("Selected Features:")
+
+for i in range(d):
+    if selected[i]:
+        print(features[i])
+
+print("Best Fitness:", round(fitness(best), 4))
+print("Total Features Selected:", np.sum(selected))
+print("Final Test Accuracy:", accuracy_score(y_test, prediction))
+
+
+OUTPUT
+
+Selected Features:
+Attendance
+Study Hours
+Assignment Score
+Sleep Hours
+Mobile Usage
+
+Best Fitness: 0.7938
+Total Features Selected: 5
+Final Test Accuracy: 0.675
+
