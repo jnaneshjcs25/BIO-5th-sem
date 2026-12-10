@@ -1,0 +1,158 @@
+Code:
+
+import random
+import numpy as np
+
+random.seed(42)
+
+# Sample historical stock prices
+prices = np.array([
+    100, 102, 101, 104, 106, 105, 108, 110,
+    109, 112, 115, 114, 117, 119, 118, 121,
+    123, 122, 125, 128
+], dtype=float)
+
+# Generate input features
+X, y = [], []
+
+for t in range(5, len(prices) - 1):
+
+    # One-day return
+    r1 = (prices[t] - prices[t-1]) / prices[t-1]
+
+    # Five-day return
+    r5 = (prices[t] - prices[t-5]) / prices[t-5]
+
+    # Moving average gap
+    ma = np.mean(prices[t-4:t+1])
+    gap = (prices[t] - ma) / ma
+
+    X.append([r1, r5, gap])
+
+    # Next-day return
+    y.append((prices[t+1] - prices[t]) / prices[t])
+
+X, y = np.array(X), np.array(y)
+
+X_train, X_test = X[:-3], X[-3:]
+y_train, y_test = y[:-3], y[-3:]
+
+# GEP parameters
+functions = ['+', '-', '*']
+terminals = ['R1', 'R5', 'GAP']
+head_size = 3
+tail_size = head_size + 1
+population_size = 30
+generations = 50
+
+# Generate random chromosome
+def generate_gene():
+    head = random.choices(
+        functions + terminals, k=head_size
+    )
+    tail = random.choices(terminals, k=tail_size)
+    return head + tail
+
+# Decode chromosome into expression
+def decode(gene):
+    index = 0
+
+    def build():
+        nonlocal index
+        symbol = gene[index]
+        index += 1
+
+        if symbol in terminals:
+            return symbol
+
+        left = build()
+        right = build()
+
+        return f"({left}{symbol}{right})"
+
+    return build()
+
+# Gene expression
+def predict(gene, data):
+    expression = decode(gene)
+
+    return eval(expression, {"__builtins__": {}}, {
+        "R1": data[:, 0],
+        "R5": data[:, 1],
+        "GAP": data[:, 2]
+    })
+
+# Fitness function using mean squared error
+def fitness(gene):
+    prediction = predict(gene, X_train)
+    mse = np.mean((y_train - prediction) ** 2)
+    return 1 / (1 + mse)
+
+# Initialize population
+population = [
+    generate_gene() for _ in range(population_size)
+]
+
+# Gene Expression Programming
+for _ in range(generations):
+
+    population.sort(key=fitness, reverse=True)
+
+    # Select best parents
+    parents = population[:5]
+    new_population = [parents[0][:]]
+
+    while len(new_population) < population_size:
+
+        p1, p2 = random.sample(parents, 2)
+
+        # Crossover
+        cut = random.randint(1, len(p1) - 1)
+        child = p1[:cut] + p2[cut:]
+
+        # Mutation
+        if random.random() < 0.3:
+            i = random.randrange(len(child))
+
+            if i < head_size:
+                child[i] = random.choice(
+                    functions + terminals
+                )
+            else:
+                child[i] = random.choice(terminals)
+
+        new_population.append(child)
+
+    population = new_population
+
+# Select best chromosome
+best = max(population, key=fitness)
+
+# Evaluate test data
+prediction = predict(best, X_test)
+mse = np.mean((y_test - prediction) ** 2)
+
+# Predict next-day stock price
+r1 = (prices[-1] - prices[-2]) / prices[-2]
+r5 = (prices[-1] - prices[-6]) / prices[-6]
+ma = np.mean(prices[-5:])
+gap = (prices[-1] - ma) / ma
+
+latest = np.array([[r1, r5, gap]])
+next_return = predict(best, latest)[0]
+next_price = prices[-1] * (1 + next_return)
+
+# Display results
+print("Best Expression:", decode(best))
+print("Best Fitness:", round(fitness(best), 6))
+print("Test MSE:", round(mse, 6))
+print("Current Stock Price:", prices[-1])
+print("Predicted Stock Price:", round(next_price, 2))
+
+OUTPUT
+
+Best Expression: (((R1*R1)-R1)+GAP)
+Best Fitness: 0.999755
+Test MSE: 0.000302
+Current Stock Price: 128.0
+Predicted Stock Price:129.34 
