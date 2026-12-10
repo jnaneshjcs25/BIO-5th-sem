@@ -1,0 +1,66 @@
+Code:
+import random
+	
+random.seed(42)
+
+# Distance between 4 cities
+distance = [
+    	[0, 10, 15, 20],
+    	[10, 0, 35, 25],
+	    [15, 35, 0, 30],
+    [20, 25, 30, 0]
+]
+	
+n = 4
+	
+# Calculate fitness (total travelling distance)
+def fitness(route):
+    total = 0
+    for i in range(n):
+        total += distance[route[i]][route[(i+1) % n]]
+    return total
+
+# Generate random population
+population = [random.sample(range(n), n)
+              for _ in range(10)]
+	
+# Repeat for 20 generations
+for generation in range(20):
+	
+    # Select best solutions
+    population.sort(key=fitness)
+	
+    # Select parents
+    p1, p2 = population[:2]
+	
+    new_population = [p1[:], p2[:]]
+	
+    while len(new_population) < 10:
+	
+        # Crossover
+        cut = random.randint(1, n-1)
+        child = p1[:cut] + [
+            city for city in p2 if city not in p1[:cut]
+        	]	
+	
+        	# 	Mutation
+        	if 	random.random() < 0.3:
+           		 i, j = random.sample(range(n), 2)
+           		 child[i], child[j] = child[j], child[i]
+
+       	 new_population.append(child)
+
+    	population = new_population
+
+# Select best solution
+best = min(population, key=fitness)
+
+print("Best route:",
+      		" -> ".join("ABCD"[i] for i in best + [best[0]]))
+	
+print("Minimum distance:", fitness(best))
+
+OUTPUT
+
+Best route: B -> A -> C -> D -> B
+Minimum distance: 80
