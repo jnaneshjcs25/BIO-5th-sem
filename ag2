@@ -1,0 +1,81 @@
+Code:
+
+import random
+
+random.seed(42)
+
+# Task execution times
+tasks = [10, 5, 8, 4, 6]
+n = len(tasks)
+
+num_particles = 10
+iterations = 30
+w, c1, c2 = 0.5, 1.5, 1.5
+
+# Fitness function
+def fitness(position):
+    load = [0, 0]
+    for i in range(n):
+        cpu = round(position[i])
+        load[cpu] += tasks[i]
+    return max(load)
+
+# Initialize positions and velocities
+positions = [[random.random() for _ in range(n)]
+             for _ in range(num_particles)]
+
+velocities = [[random.uniform(-1, 1) for _ in range(n)]
+              for _ in range(num_particles)]
+
+# Initialize personal and global best
+pbest = [p[:] for p in positions]
+gbest = min(pbest, key=fitness)[:]
+
+# Particle Swarm Optimization
+for _ in range(iterations):
+    for i in range(num_particles):
+        for j in range(n):
+            r1, r2 = random.random(), random.random()
+
+            # Update velocity
+            velocities[i][j] = (
+                w * velocities[i][j]
+                + c1 * r1 * (pbest[i][j] - positions[i][j])
+                + c2 * r2 * (gbest[j] - positions[i][j])
+            )
+
+            # Update position
+            positions[i][j] += velocities[i][j]
+            positions[i][j] = max(0, min(1, positions[i][j]))
+
+        # Update personal best
+        if fitness(positions[i]) < fitness(pbest[i]):
+            pbest[i] = positions[i][:]
+
+        # Update global best
+        if fitness(pbest[i]) < fitness(gbest):
+            gbest = pbest[i][:]
+
+# Display optimal task allocation
+load = [0, 0]
+
+for i in range(n):
+    cpu = round(gbest[i])
+    load[cpu] += tasks[i]
+    print(f"Task {i+1} (Time: {tasks[i]}) -> CPU {cpu+1}")
+
+print("CPU 1 load:", load[0])
+print("CPU 2 load:", load[1])
+print("Minimum completion time:", fitness(gbest))
+
+OUTPUT:
+
+Task 1 (Time: 10) -> CPU 2
+Task 2 (Time: 5) -> CPU 1
+Task 3 (Time: 8) -> CPU 1
+Task 4 (Time: 4) -> CPU 1
+Task 5 (Time: 6) -> CPU 2
+
+CPU 1 load: 17
+CPU 2 load: 16
+Minimum completion time: 17 
