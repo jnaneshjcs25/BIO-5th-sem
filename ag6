@@ -1,0 +1,99 @@
+Code:
+import random
+
+random.seed(42)
+
+# Network: (neighbor, delay, congestion)
+network = {
+    0: [(1, 4, 2), (3, 3, 1)],
+    1: [(2, 2, 1), (3, 5, 2)],
+    2: [(4, 3, 1)],
+    3: [(4, 2, 1)],
+    4: []
+}
+
+SOURCE = 0
+DESTINATION = 4
+ALPHA = 2
+
+num_cells = 20
+iterations = 50
+
+# Calculate link cost
+def link_cost(delay, congestion):
+    return delay + ALPHA * congestion
+
+# Fitness function
+def fitness(route):
+    total = 0
+
+    for i in range(len(route) - 1):
+        for node, delay, congestion in network[route[i]]:
+            if node == route[i+1]:
+                total += link_cost(delay, congestion)
+                break
+        else:
+            return float('inf')
+
+    return total
+
+# Generate random route
+def generate_route():
+    current = SOURCE
+    route = [current]
+
+    while current != DESTINATION:
+        neighbors = network[current]
+        current = random.choice(neighbors)[0]
+        route.append(current)
+
+    return route
+
+# Initialize population of cells
+population = [generate_route() for _ in range(num_cells)]
+
+# Parallel Cellular Algorithm
+for iteration in range(iterations):
+
+    old_population = population[:]
+    new_population = []
+
+    for i in range(num_cells):
+
+        # Identify neighboring cells
+        left = old_population[(i-1) % num_cells]
+        right = old_population[(i+1) % num_cells]
+        current = old_population[i]
+
+        # Generate a new candidate route
+        new_route = generate_route()
+
+        # Select best neighboring solution
+        candidates = [current, left, right, new_route]
+        best_route = min(candidates, key=fitness)
+
+        new_population.append(best_route[:])
+
+    # Update all cells simultaneously
+    population = new_population
+
+# Select the best solution
+best = min(population, key=fitness)
+
+# Display results
+print("Source Node:", SOURCE)
+print("Destination Node:", DESTINATION)
+print("Number of Cells:", num_cells)
+print("Number of Iterations:", iterations)
+print("Best Route:", " -> ".join(map(str, best)))
+print("Minimum Routing Cost:", fitness(best))
+
+OUTPUT
+
+Source Node: 0
+Destination Node: 4
+Number of Cells: 20
+Number of Iterations: 50
+Best Route: 0 -> 3 -> 4
+Minimum Routing Cost: 9
+
