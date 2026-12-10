@@ -1,0 +1,105 @@
+Code:
+import random
+
+random.seed(42)
+
+# Network with link costs
+network = {
+    'A': [('B', 4), ('C', 2)],
+    'B': [('C', 1), ('D', 5)],
+    'C': [('D', 8), ('E', 10)],
+    'D': [('E', 2)],
+    'E': []
+}
+
+source = 'A'
+destination = 'E'
+
+num_ants = 10
+iterations = 30
+alpha = 1
+beta = 2
+rho = 0.5
+
+# Initialize pheromone values
+pheromone = {}
+
+for node in network:
+    for neighbor, cost in network[node]:
+        pheromone[(node, neighbor)] = 1.0
+
+best_path = None
+best_cost = float('inf')
+
+# Ant Colony Optimization
+for iteration in range(iterations):
+
+    solutions = []
+
+    for ant in range(num_ants):
+
+        current = source
+        path = [current]
+        total_cost = 0
+
+        # Construct a route
+        while current != destination:
+
+            neighbors = [
+                (node, cost)
+                for node, cost in network[current]
+                if node not in path
+            ]
+
+            if not neighbors:
+                break
+
+            probabilities = []
+
+            for node, cost in neighbors:
+                tau = pheromone[(current, node)]
+                eta = 1 / cost
+
+                probabilities.append(
+                    (tau ** alpha) * (eta ** beta)
+                )
+
+            # Select next node
+            next_node, cost = random.choices(
+                neighbors, weights=probabilities
+            )[0]
+
+            path.append(next_node)
+            total_cost += cost
+            current = next_node
+
+        if current == destination:
+            solutions.append((path, total_cost))
+
+            if total_cost < best_cost:
+                best_path = path[:]
+                best_cost = total_cost
+
+    # Pheromone evaporation
+    for edge in pheromone:
+        pheromone[edge] *= (1 - rho)
+
+    # Update pheromone trails
+    for path, cost in solutions:
+        for i in range(len(path) - 1):
+            edge = (path[i], path[i+1])
+            pheromone[edge] += 1 / cost
+
+# Display the best route
+print("Source:", source)
+print("Destination:", destination)
+print("Best route:", " -> ".join(best_path))
+print("Minimum routing cost:", best_cost)
+
+OUTPUT
+
+Source: A
+Destination: E
+Best route: A -> B -> D -> E
+Minimum routing cost: 11
+
